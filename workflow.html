@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jupiter Architecture & Vault Workflow | Joshua Wilson</title>
+  <meta name="description" content="Technical deep-dive into Jupiter: autonomous AI agent architecture, Git-backed Obsidian vault synchronization, and automated cron triage pipelines.">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .glass-card {
+      background: rgba(24, 24, 27, 0.65);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card:hover {
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .glass-card-active {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    /* Flow animation for SVG connectors */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+    .flow-line {
+      stroke-dasharray: 6, 4;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    .code-block {
+      background: #09090b;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-200 antialiased selection:bg-emerald-500/20 selection:text-emerald-400">
+
+  <!-- Background Glow Accents -->
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[750px] h-[380px] bg-emerald-600/10 blur-[130px] rounded-full"></div>
+    <div class="absolute top-[35%] left-[-120px] w-[500px] h-[350px] bg-teal-600/10 blur-[140px] rounded-full"></div>
+    <div class="absolute bottom-[20%] right-[-100px] w-[550px] h-[350px] bg-emerald-600/10 blur-[140px] rounded-full"></div>
+  </div>
+
+  <!-- Navigation -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-zinc-950/80 border-b border-zinc-800/80">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-6">
+        <a href="index.html" class="flex items-center gap-2 group">
+          <span class="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981] group-hover:scale-110 transition-transform"></span>
+          <span class="font-mono text-sm font-semibold tracking-wider text-zinc-100">diablojay.co.za</span>
+        </a>
+        <div class="hidden sm:flex items-center text-xs font-mono text-zinc-500">
+          <span class="mx-2 text-zinc-700">/</span>
+          <span class="text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 rounded">jupiter-architecture</span>
+        </div>
+      </div>
+      
+      <nav class="hidden md:flex items-center gap-6 text-sm text-zinc-400">
+        <a href="#overview" class="hover:text-emerald-400 transition-colors">Overview</a>
+        <a href="#topology" class="hover:text-emerald-400 transition-colors">Topology</a>
+        <a href="#pipeline" class="hover:text-emerald-400 transition-colors">Sync Pipeline</a>
+        <a href="#security" class="hover:text-emerald-400 transition-colors">Guardrails</a>
+        <a href="#specs" class="hover:text-emerald-400 transition-colors">Technical Specs</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <a href="index.html" class="inline-flex items-center gap-1.5 text-xs font-mono px-3.5 py-1.5 rounded-full border border-zinc-700 hover:border-emerald-500/50 text-zinc-300 hover:text-white bg-zinc-900 transition-colors">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          Portfolio Home
+        </a>
+        <a href="https://github.com/DiabloJay05" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-full border border-zinc-800 text-zinc-400 hover:text-white bg-zinc-900/50 hover:border-zinc-700 transition-colors">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 pt-12 pb-24 space-y-20">
+
+    <!-- Hero Section -->
+    <section id="overview" class="space-y-6 pt-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-950/40 text-emerald-400 text-xs font-mono">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Operational System Architecture
+        </span>
+        <span class="text-xs font-mono text-zinc-500">Hermes Core • Obsidian Git • Linux Container</span>
+      </div>
+
+      <div class="space-y-4">
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          Jupiter: Autonomous Agent & <br class="hidden sm:inline">
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-500">
+            Vault Synchronization Architecture
+          </span>
+        </h1>
+        <p class="text-base sm:text-lg text-zinc-400 max-w-3xl leading-relaxed">
+          A production-grade, local-first co-pilot engineered for zero-friction knowledge capture during high-tempo field operations. Combines an isolated Linux Docker agent container, an encrypted Git synchronization backbone, and an automated nightly triage daemon that reorganizes unstructured field notes directly into an Obsidian second brain.
+        </p>
+      </div>
+
+      <!-- Quick Metrics Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+        <div class="glass-card rounded-xl p-4 border-l-2 border-l-emerald-500">
+          <div class="text-xs font-mono text-zinc-500 uppercase tracking-wider">Storage Core</div>
+          <div class="text-lg font-bold text-white mt-1">Obsidian Vault</div>
+          <div class="text-xs text-emerald-400/90 font-mono mt-0.5">Offline-first Markdown</div>
+        </div>
+        <div class="glass-card rounded-xl p-4 border-l-2 border-l-emerald-500">
+          <div class="text-xs font-mono text-zinc-500 uppercase tracking-wider">Sync Mechanism</div>
+          <div class="text-lg font-bold text-white mt-1">SSH Deploy Keys</div>
+          <div class="text-xs text-emerald-400/90 font-mono mt-0.5">Bidirectional Git Rebase</div>
+        </div>
+        <div class="glass-card rounded-xl p-4 border-l-2 border-l-emerald-500">
+          <div class="text-xs font-mono text-zinc-500 uppercase tracking-wider">Nightly Cron</div>
+          <div class="text-lg font-bold text-white mt-1">20:00 SAST</div>
+          <div class="text-xs text-emerald-400/90 font-mono mt-0.5">Automated Raw Data Triage</div>
+        </div>
+        <div class="glass-card rounded-xl p-4 border-l-2 border-l-emerald-500">
+          <div class="text-xs font-mono text-zinc-500 uppercase tracking-wider">Security Boundary</div>
+          <div class="text-lg font-bold text-white mt-1">Zero-Trust Ops</div>
+          <div class="text-xs text-emerald-400/90 font-mono mt-0.5">Sparse-checkout Isolation</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Visual Architecture Topology -->
+    <section id="topology" class="space-y-6">
+      <div class="border-b border-zinc-800 pb-4 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 class="text-xs font-mono uppercase tracking-widest text-emerald-400">System Topology</h2>
+          <p class="text-2xl font-bold text-white mt-1">Component & Data Flow Map</p>
+        </div>
+        <div class="text-xs font-mono text-zinc-500 flex items-center gap-3">
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Active Sync</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> Git Transport</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> Memory Bus</span>
+        </div>
+      </div>
+
+      <!-- Main Architecture SVG Diagram -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 overflow-x-auto border-emerald-500/20 bg-zinc-950/90">
+        <svg viewBox="0 0 1020 460" class="w-full min-w-[850px] select-none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Grid pattern -->
+            <pattern id="arch-grid" width="30" height="30" patternUnits="userSpaceOnUse">
+              <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#27272a" stroke-width="0.5" stroke-opacity="0.6"/>
+            </pattern>
+            
+            <!-- Markers -->
+            <marker id="arrow-emerald" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M 0 0 L 8 4 L 0 8 z" fill="#10b981" />
+            </marker>
+            <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M 0 0 L 8 4 L 0 8 z" fill="#60a5fa" />
+            </marker>
+            <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M 0 0 L 8 4 L 0 8 z" fill="#c084fc" />
+            </marker>
+          </defs>
+
+          <!-- Background Grid -->
+          <rect width="1020" height="460" fill="url(#arch-grid)" rx="12" />
+
+          <!-- Boundary 1: Host Workstation & Mobile Capture -->
+          <rect x="25" y="30" width="280" height="400" rx="14" fill="#18181b" fill-opacity="0.5" stroke="#3f3f46" stroke-width="1.2" stroke-dasharray="6,4" />
+          <text x="40" y="55" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" letter-spacing="1">HOST WORKSTATION & FIELD CAPTURE</text>
+          <text x="40" y="70" fill="#71717a" font-family="'JetBrains Mono', monospace" font-size="9">Windows 11 / Mobile • Josh Wilson</text>
+
+          <!-- Component: Local Obsidian Vault -->
+          <g transform="translate(45, 95)">
+            <rect width="240" height="80" rx="8" fill="#09090b" stroke="#10b981" stroke-width="1.5" />
+            <circle cx="20" cy="22" r="5" fill="#10b981" />
+            <text x="35" y="26" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">Obsidian Vault (Local)</text>
+            <text x="20" y="46" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="10">E:\The Vault</text>
+            <text x="20" y="64" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="9.5">Markdown • Daily Notes • SOPs</text>
+          </g>
+
+          <!-- Component: Rapid Inbox -->
+          <g transform="translate(45, 205)">
+            <rect width="240" height="90" rx="8" fill="#09090b" stroke="#3b82f6" stroke-width="1.5" />
+            <circle cx="20" cy="22" r="5" fill="#3b82f6" />
+            <text x="35" y="26" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">Raw Working Data (Inbox)</text>
+            <text x="20" y="46" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="10">Unstructured Rapid Capture</text>
+            <text x="20" y="64" fill="#93c5fd" font-family="'JetBrains Mono', monospace" font-size="9">• SPAR POS Triage & Errors</text>
+            <text x="20" y="78" fill="#93c5fd" font-family="'JetBrains Mono', monospace" font-size="9">• D&D Encounters • Vehicle Logs</text>
+          </g>
+
+          <!-- Component: Obsidian Git Plugin -->
+          <g transform="translate(45, 325)">
+            <rect width="240" height="75" rx="8" fill="#09090b" stroke="#a855f7" stroke-width="1.5" />
+            <circle cx="20" cy="22" r="5" fill="#a855f7" />
+            <text x="35" y="26" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">Obsidian Git Plugin</text>
+            <text x="20" y="46" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="10">Auto Backup & Interval Push</text>
+            <text x="20" y="64" fill="#d8b4fe" font-family="'JetBrains Mono', monospace" font-size="9.5">SSH Auth • Custom Commit Messages</text>
+          </g>
+
+          <!-- Boundary 2: GitHub Synchronization Backbone -->
+          <rect x="365" y="30" width="260" height="400" rx="14" fill="#18181b" fill-opacity="0.5" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="6,4" />
+          <text x="380" y="55" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" letter-spacing="1">GIT SYNCHRONIZATION BACKBONE</text>
+          <text x="380" y="70" fill="#71717a" font-family="'JetBrains Mono', monospace" font-size="9">Private Cloud Single Source of Truth</text>
+
+          <!-- Component: GitHub the-vault Repo -->
+          <g transform="translate(380, 115)">
+            <rect width="230" height="110" rx="8" fill="#09090b" stroke="#3b82f6" stroke-width="1.8" />
+            <circle cx="20" cy="24" r="5" fill="#3b82f6" />
+            <text x="35" y="28" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">DiabloJay05/the-vault</text>
+            <text x="20" y="50" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="10">Branch: main (Private)</text>
+            <text x="20" y="70" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="9.5">Deploy Key Authentication</text>
+            <text x="20" y="88" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="9">Version Control & Audit Log</text>
+            <text x="20" y="102" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="8.5">Deterministic Delta Merging</text>
+          </g>
+
+          <!-- Component: Portfolio Repo -->
+          <g transform="translate(380, 265)">
+            <rect width="230" height="100" rx="8" fill="#09090b" stroke="#10b981" stroke-width="1.5" />
+            <circle cx="20" cy="24" r="5" fill="#10b981" />
+            <text x="35" y="28" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">DiabloJay05/portfolio</text>
+            <text x="20" y="50" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="10">GitHub Pages CDN</text>
+            <text x="20" y="70" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="9.5">diablojay.co.za (Custom DNS)</text>
+            <text x="20" y="88" fill="#71717a" font-family="'JetBrains Mono', monospace" font-size="9">Automated HTTPS Deployment</text>
+          </g>
+
+          <!-- Boundary 3: Jupiter Agent Container -->
+          <rect x="680" y="30" width="315" height="400" rx="14" fill="#18181b" fill-opacity="0.5" stroke="#10b981" stroke-width="1.2" stroke-dasharray="6,4" />
+          <text x="695" y="55" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" letter-spacing="1">JUPITER RUNTIME CONTAINER</text>
+          <text x="695" y="70" fill="#71717a" font-family="'JetBrains Mono', monospace" font-size="9">Docker Linux (/opt/data/profiles/jupiter)</text>
+
+          <!-- Component: Sparse Checkout Vault -->
+          <g transform="translate(700, 95)">
+            <rect width="275" height="85" rx="8" fill="#09090b" stroke="#10b981" stroke-width="1.5" />
+            <circle cx="20" cy="22" r="5" fill="#10b981" />
+            <text x="35" y="26" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">Sparse-Checkout Mirror</text>
+            <text x="20" y="46" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="10">/opt/data/profiles/jupiter/The Vault</text>
+            <text x="20" y="62" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="9.5">Jupiter/ • DnD/ • Vehicles/ • Raw Data/</text>
+            <text x="20" y="76" fill="#71717a" font-family="'JetBrains Mono', monospace" font-size="8.5">Personal & sensitive paths excluded</text>
+          </g>
+
+          <!-- Component: Nightly Cron Daemon -->
+          <g transform="translate(700, 200)">
+            <rect width="275" height="100" rx="8" fill="#09090b" stroke="#f59e0b" stroke-width="1.5" />
+            <circle cx="20" cy="22" r="5" fill="#f59e0b" />
+            <text x="35" y="26" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">Nightly Triage Cron Daemon</text>
+            <text x="20" y="46" fill="#fbbf24" font-family="'JetBrains Mono', monospace" font-size="10">daily-raw-data-organizer @ 20:00 SAST</text>
+            <text x="20" y="64" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="9.5">1. git pull --rebase origin main</text>
+            <text x="20" y="78" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="9.5">2. Parse, summarize & refile inbox items</text>
+            <text x="20" y="92" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="9.5">3. Atomic commit & git push upstream</text>
+          </g>
+
+          <!-- Component: Hermes Agent & Memory Bus -->
+          <g transform="translate(700, 320)">
+            <rect width="275" height="85" rx="8" fill="#09090b" stroke="#a855f7" stroke-width="1.5" />
+            <circle cx="20" cy="22" r="5" fill="#a855f7" />
+            <text x="35" y="26" fill="#ffffff" font-family="'Plus Jakarta Sans', sans-serif" font-size="13" font-weight="700">Hermes Core & Honcho Memory</text>
+            <text x="20" y="46" fill="#d8b4fe" font-family="'JetBrains Mono', monospace" font-size="10">Dialectic Reasoning & Dynamic Tools</text>
+            <text x="20" y="64" fill="#a1a1aa" font-family="'JetBrains Mono', monospace" font-size="9.5">Desktop UI • Discord Bot • Audio Memos</text>
+            <text x="20" y="78" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="8.5">Zero-trust action boundaries enforced</text>
+          </g>
+
+          <!-- Connectors & Data Flow Lines -->
+          <!-- 1. Workstation Git Plugin to GitHub Repo (SSH Push) -->
+          <path d="M 285 362 L 330 362 L 330 195 L 380 195" fill="none" stroke="#60a5fa" stroke-width="1.8" class="flow-line" marker-end="url(#arrow-blue)" />
+          <rect x="290" y="340" width="60" height="18" rx="4" fill="#09090b" stroke="#3b82f6" stroke-width="0.8" />
+          <text x="295" y="352" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">SSH Push</text>
+
+          <!-- 2. GitHub Repo to Jupiter Mirror (Rebase Pull) -->
+          <path d="M 610 140 L 700 140" fill="none" stroke="#10b981" stroke-width="1.8" class="flow-line" marker-end="url(#arrow-emerald)" />
+          <rect x="625" y="125" width="60" height="18" rx="4" fill="#09090b" stroke="#10b981" stroke-width="0.8" />
+          <text x="629" y="137" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Pull Rebase</text>
+
+          <!-- 3. Cron to Mirror & Repo -->
+          <path d="M 837 200 L 837 180" fill="none" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arrow-emerald)" />
+          <path d="M 700 245 L 635 245 L 635 180 L 610 180" fill="none" stroke="#f59e0b" stroke-width="1.8" class="flow-line" marker-end="url(#arrow-blue)" />
+          <rect x="620" y="215" width="70" height="18" rx="4" fill="#09090b" stroke="#f59e0b" stroke-width="0.8" />
+          <text x="625" y="227" fill="#fbbf24" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">20:00 Commit</text>
+
+          <!-- 4. GitHub Repo back to Workstation Vault -->
+          <path d="M 380 140 L 285 140" fill="none" stroke="#10b981" stroke-width="1.8" class="flow-line" marker-end="url(#arrow-emerald)" />
+          <rect x="305" y="125" width="60" height="18" rx="4" fill="#09090b" stroke="#10b981" stroke-width="0.8" />
+          <text x="310" y="137" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Vault Pull</text>
+
+        </svg>
+      </div>
+    </section>
+
+    <!-- The 5-Stage Synchronization Lifecycle -->
+    <section id="pipeline" class="space-y-8">
+      <div class="border-b border-zinc-800 pb-4">
+        <h2 class="text-xs font-mono uppercase tracking-widest text-emerald-400">Execution Pipeline</h2>
+        <p class="text-2xl font-bold text-white mt-1">Lifecycle of an Operational Field Note</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <!-- Stage 1 -->
+        <div class="glass-card rounded-xl p-5 space-y-3 relative">
+          <div class="w-7 h-7 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center">01</div>
+          <h3 class="text-sm font-bold text-white">Rapid Field Capture</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            During store POS rollouts or D&D prep, notes are dumped directly into <code class="text-emerald-300">Raw Working Data/</code> with zero formatting or categorization delay.
+          </p>
+        </div>
+
+        <!-- Stage 2 -->
+        <div class="glass-card rounded-xl p-5 space-y-3 relative">
+          <div class="w-7 h-7 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center">02</div>
+          <h3 class="text-sm font-bold text-white">Encrypted Git Push</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Workstation's Obsidian Git daemon performs an automatic commit and pushes delta commits over SSH to GitHub private repository.
+          </p>
+        </div>
+
+        <!-- Stage 3 -->
+        <div class="glass-card rounded-xl p-5 space-y-3 relative border-emerald-500/30 bg-emerald-950/10">
+          <div class="w-7 h-7 rounded-full bg-emerald-500 text-zinc-950 font-mono text-xs font-bold flex items-center justify-center">03</div>
+          <h3 class="text-sm font-bold text-white">Nightly Triage Cron</h3>
+          <p class="text-xs text-zinc-300 leading-relaxed">
+            At 20:00 SAST, Jupiter executes <code class="text-emerald-300">git pull --rebase</code>, parses inbox markdown, identifies domain context, and extracts action items.
+          </p>
+        </div>
+
+        <!-- Stage 4 -->
+        <div class="glass-card rounded-xl p-5 space-y-3 relative">
+          <div class="w-7 h-7 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center">04</div>
+          <h3 class="text-sm font-bold text-white">Refile & Cross-Link</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Parsed notes are organized into designated directories (<code class="text-zinc-300">Vehicles/</code>, <code class="text-zinc-300">DnD/</code>, <code class="text-zinc-300">Jupiter/</code>) with backlink graphs intact.
+          </p>
+        </div>
+
+        <!-- Stage 5 -->
+        <div class="glass-card rounded-xl p-5 space-y-3 relative">
+          <div class="w-7 h-7 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold flex items-center justify-center">05</div>
+          <h3 class="text-sm font-bold text-white">Workstation Sync</h3>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Changes pushed back to GitHub automatically land on the workstation's local vault. Josh awakens to a completely organized second brain.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Operational Guardrails & Security Model -->
+    <section id="security" class="space-y-6">
+      <div class="border-b border-zinc-800 pb-4">
+        <h2 class="text-xs font-mono uppercase tracking-widest text-emerald-400">Security & Isolation</h2>
+        <p class="text-2xl font-bold text-white mt-1">Defensive Engineering & Zero-Trust Principles</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="glass-card rounded-2xl p-6 space-y-3">
+          <div class="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          </div>
+          <h3 class="text-base font-bold text-white">Sparse-Checkout Containment</h3>
+          <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            Jupiter operates strictly within designated subfolders (<code class="text-zinc-200">Jupiter/</code>, <code class="text-zinc-200">DnD/</code>, <code class="text-zinc-200">Vehicles/</code>, <code class="text-zinc-200">Raw Working Data/</code>). Highly confidential or personal root folders remain completely unmapped and inaccessible to the agent.
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 space-y-3">
+          <div class="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          </div>
+          <h3 class="text-base font-bold text-white">Deterministic Rebase Flow</h3>
+          <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            To prevent merge conflicts and race conditions with live edits made on Josh's workstation, Jupiter enforces a non-negotiable <code class="text-zinc-200">git pull --rebase origin main</code> before any file inspection, refactoring, or push event.
+          </p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 space-y-3">
+          <div class="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <h3 class="text-base font-bold text-white">Approval-Gated Transmissions</h3>
+          <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            Jupiter holds zero autonomous authority to broadcast external communications or deploy production configurations without explicit confirmation. Every external outbound step requires human-in-the-loop sign-off.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Specs & Workflow Snippets -->
+    <section id="specs" class="space-y-6">
+      <div class="border-b border-zinc-800 pb-4">
+        <h2 class="text-xs font-mono uppercase tracking-widest text-emerald-400">Implementation</h2>
+        <p class="text-2xl font-bold text-white mt-1">Configuration & Tooling Architecture</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Spec Card 1: Sparse Checkout & Git Config -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono text-emerald-400">Sparse-Checkout Specification</span>
+            <span class="text-xs font-mono text-zinc-500">.git/info/sparse-checkout</span>
+          </div>
+          <p class="text-xs text-zinc-400">
+            Configured on the agent's Docker mount to selectively pull only operator-approved folders, guaranteeing strict privacy and minimal container footprint:
+          </p>
+          <div class="code-block rounded-xl p-4 font-mono text-xs text-zinc-300 leading-relaxed overflow-x-auto">
+<span class="text-zinc-500"># Enable cone-mode sparse-checkout</span>
+git sparse-checkout set --cone
+<span class="text-zinc-500"># Authorized directories for Jupiter</span>
+Jupiter/
+DnD/
+Vehicles/
+Raw Working Data/
+Templates/
+          </div>
+        </div>
+
+        <!-- Spec Card 2: Nightly Cron Routine -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono text-emerald-400">Scheduled Triage Daemon</span>
+            <span class="text-xs font-mono text-zinc-500">daily-raw-data-organizer</span>
+          </div>
+          <p class="text-xs text-zinc-400">
+            Cron configuration executing daily at 20:00 South African Standard Time (SAST) to ingest, organize, and reconcile pending inbox items:
+          </p>
+          <div class="code-block rounded-xl p-4 font-mono text-xs text-zinc-300 leading-relaxed overflow-x-auto">
+<span class="text-zinc-500"># Cron Expression: 18:00 UTC (20:00 SAST)</span>
+0 18 * * * hermes-cron-runner --task daily-raw-data-organizer \
+  --workdir "/opt/data/profiles/jupiter/The Vault" \
+  --script "scripts/triage_inbox.py" \
+  --notify on_failure
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Connect / Inquiries Banner -->
+    <section class="glass-card rounded-3xl p-8 sm:p-12 text-center space-y-6 border border-zinc-800">
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Interested in Custom AI Agent Architectures?</h2>
+      <p class="text-zinc-400 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
+        I design practical, resilient AI agent pipelines and diagnostic tooling for field operations, infrastructure automation, and enterprise knowledge management.
+      </p>
+      <div class="flex flex-wrap justify-center gap-4 pt-2">
+        <a href="index.html#contact" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white shadow-lg shadow-emerald-900/20 transition-all">
+          Get in Touch
+        </a>
+        <a href="index.html" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-emerald-500/50 text-sm font-medium text-white transition-all">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          Return to Portfolio
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-zinc-900 py-8 text-center text-xs text-zinc-600 font-mono">
+    <p>© 2026 Joshua Wilson • Jupiter Autonomous Architecture • Hosted on diablojay.co.za</p>
+  </footer>
+
+</body>
+</html>
